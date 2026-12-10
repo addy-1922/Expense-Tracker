@@ -4,6 +4,12 @@ An **Expense Tracker** built with **Python** and **Django** that helps users eff
 
 ---
 
+## 🌐 Live Demo
+
+**Live Application:** https://expense-tracker-vq7a.onrender.com
+
+---
+
 ## 🚀 Features
 
 * User registration and authentication
