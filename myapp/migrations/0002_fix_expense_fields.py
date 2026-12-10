@@ -18,9 +18,4 @@ class Migration(migrations.Migration):
             name="date",
             field=models.DateField(auto_now_add=True),
         ),
-        migrations.AlterField(
-            model_name="expense",
-            name="amount",
-            field=models.PositiveIntegerField(),
-        ),
     ]
