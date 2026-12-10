@@ -1,60 +1,79 @@
-from django.shortcuts import render,redirect
+import datetime
+
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect, render
+
 from .forms import ExpenseForm
 from .models import Expense
-from django.db.models import Sum
-import datetime
-# Create your views here.
+
+
 def index(request):
-    if request.method=="POST":
-        expense = ExpenseForm(request.POST)
-        if expense.is_valid():
-            expense.save()
+    if request.method == "POST":
+        expense_form = ExpenseForm(request.POST)
+        if expense_form.is_valid():
+            expense_form.save()
+            return redirect("index")
+    else:
+        expense_form = ExpenseForm()
 
-    #GET REQUEST
-    expenses = Expense.objects.all()     
-    total_expenses = expenses.aggregate(Sum("amount"))['amount__sum']   
-    print(total_expenses)
-    expense_form = ExpenseForm()
+    expenses = Expense.objects.all().order_by("-date", "-id")
+    total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or 0
 
-    #Logic to calculate 365 days expenses
-    last_year = datetime.date.today() - datetime.timedelta(days=365)
-    data = Expense.objects.filter(date__gt=last_year)
-    yearly_sum = data.aggregate(Sum('amount'))['amount__sum']
+    today = datetime.date.today()
+    yearly_sum = Expense.objects.filter(
+        date__gt=today - datetime.timedelta(days=365)
+    ).aggregate(total=Sum("amount"))["total"] or 0
+    monthly_sum = Expense.objects.filter(
+        date__gt=today - datetime.timedelta(days=30)
+    ).aggregate(total=Sum("amount"))["total"] or 0
+    weekly_sum = Expense.objects.filter(
+        date__gt=today - datetime.timedelta(days=7)
+    ).aggregate(total=Sum("amount"))["total"] or 0
 
-    #Monthly sum
-    last_month = datetime.date.today() - datetime.timedelta(days=30)
-    data = Expense.objects.filter(date__gt=last_month)
-    monthly_sum = data.aggregate(Sum('amount'))['amount__sum']
+    daily_sums = (
+        Expense.objects.values("date")
+        .order_by("date")
+        .annotate(sum=Sum("amount"))
+    )
+    categorical_sums = Expense.objects.values("category").annotate(
+        sum=Sum("amount")
+    )
 
-    #Weekly sum
-    last_week = datetime.date.today() - datetime.timedelta(days=7)
-    data = Expense.objects.filter(date__gt=last_week)
-    weekly_sum = data.aggregate(Sum('amount'))['amount__sum']
+    return render(
+        request,
+        "myapp/dark-modern-index.html",
+        {
+            "expense_form": expense_form,
+            "expenses": expenses,
+            "total_expenses": total_expenses,
+            "yearly_sum": yearly_sum,
+            "monthly_sum": monthly_sum,
+            "weekly_sum": weekly_sum,
+            "daily_sums": daily_sums,
+            "categorical_sums": categorical_sums,
+        },
+    )
 
-    #Calculating daily sum
-    daily_sums  = Expense.objects.filter().values('date').order_by('date').annotate(sum=Sum('amount'))
-    print('daily sums',daily_sums)
+
+def edit(request, id):
+    expense = get_object_or_404(Expense, id=id)
+    if request.method == "POST":
+        expense_form = ExpenseForm(request.POST, instance=expense)
+        if expense_form.is_valid():
+            expense_form.save()
+            return redirect("index")
+    else:
+        expense_form = ExpenseForm(instance=expense)
+
+    return render(
+        request,
+        "myapp/modern-edit.html",
+        {"expense_form": expense_form},
+    )
 
 
-    # Sums per category
-    categorical_sums = Expense.objects.filter().values('category').annotate(sum=Sum('amount'))
-    
-
-    return render(request,'myapp/dark-modern-index.html',{'expense_form':expense_form,'expenses':expenses,'total_expenses':total_expenses,'yearly_sum':yearly_sum,'monthly_sum':monthly_sum,'weekly_sum':weekly_sum,'daily_sums':daily_sums,'categorical_sums':categorical_sums})
-
-
-def edit(request,id):
-    expense= Expense.objects.get(id=id)
-    expense_form = ExpenseForm(instance=expense)
-    if request.method=="POST":
-        form = ExpenseForm(request.POST,instance=expense)
-        if form.is_valid():
-            form.save()
-            return redirect('index')
-    return render(request,'myapp/modern-edit.html',{'expense_form':expense_form})
-
-def delete(request,id):
-    if request.method=="POST":
-        expense = Expense.objects.get(id=id)
+def delete(request, id):
+    if request.method == "POST":
+        expense = get_object_or_404(Expense, id=id)
         expense.delete()
-    return redirect('index')
+    return redirect("index")
